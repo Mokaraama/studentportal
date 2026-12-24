@@ -5,10 +5,17 @@ import { DegreeType } from "@prisma/client";
 import { resolveSemesterFee } from "@/lib/fees-config";
 import { sendInfobipSms } from "@/lib/sms/infobip";
 
-const stripe = new Stripe(process.env.STRIPE_SECRET_KEY!);
-const endpointSecret = process.env.STRIPE_WEBHOOK_SECRET!;
-
 export async function POST(req: NextRequest) {
+  const stripeSecretKey = process.env.STRIPE_SECRET_KEY;
+  const endpointSecret = process.env.STRIPE_WEBHOOK_SECRET;
+  if (!stripeSecretKey || !endpointSecret) {
+    return NextResponse.json(
+      { error: "Stripe webhook environment variables are not configured" },
+      { status: 500 }
+    );
+  }
+  const stripe = new Stripe(stripeSecretKey);
+
   const body = await req.text();
   const sig = req.headers.get("stripe-signature")!;
 
