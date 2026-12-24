@@ -1,0 +1,836 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// Enums
+enum Role {
+  STUDENT
+  ADMIN
+  SUPERADMIN
+}
+
+
+
+enum Shift {
+  M // Morning
+  A // Afternoon
+  E // Evening
+}
+
+enum DegreeType {
+  BACHELOR
+  MASTER
+}
+
+enum PerformanceLevel {
+  EXCELLENT
+  STABLE
+  WARNING
+  CRITICAL
+}
+
+enum RecommendationType {
+  ACADEMIC
+  MOTIVATIONAL
+  FINANCIAL
+  SUPPORT
+}
+
+enum NotificationType {
+  RESULT
+  FEE
+  EVENT
+  GENERAL
+  ALERT
+}
+
+enum HelpdeskStatus {
+  OPEN
+  IN_PROGRESS
+  RESOLVED
+  CLOSED
+}
+
+enum DepartmentType {
+  IT
+  FINANCE
+  ACADEMIC
+  ADMINISTRATION
+  REGISTRY
+  LIBRARY
+  STUDENT_AFFAIRS
+  EXAMINATION
+  ADMISSION
+  HOSTEL
+  SPORTS
+  MEDICAL
+  SECURITY
+  TRANSPORT
+  CAFETERIA
+  MAINTENANCE
+  OTHER
+}
+
+enum RequestType {
+  LOST_ID
+  TRANSCRIPT_REQUEST
+  COURSE_REGISTRATION
+  FEE_ISSUE
+  GRADE_ISSUE
+  SCHEDULE_CONFLICT
+  WITHDRAWAL_REQUEST
+  TRANSFER_REQUEST
+  COMPLAINT
+  SUGGESTION
+  INFORMATION_REQUEST
+  TECHNICAL_SUPPORT
+  LIBRARY_ISSUE
+  HOSTEL_ISSUE
+  OTHER
+}
+
+enum MessageStatus {
+  SENT
+  DELIVERED
+  SEEN
+}
+
+// Base User model
+// model User {
+//   id           String   @id @default(cuid())
+//   email        String?  @unique
+//   phone        String?  @unique
+//   passwordHash String
+//   role         Role
+//   isActive     Boolean  @default(true)
+//   createdAt    DateTime @default(now())
+//   updatedAt    DateTime @updatedAt
+
+//   // Relations
+//   student            Student?
+//   admin              Admin?
+//   sentMessages       HelpdeskMessage[]
+//   createdNotifications Notification[]   @relation("CreatedNotifications")
+//   auditLogs          AuditLog[]
+    
+
+//   @@index([email])
+//   @@index([phone])
+// }
+
+model User {
+  id           String   @id @default(cuid())
+  email        String?  @unique
+  phone        String?  @unique
+  passwordHash String
+  role         Role
+  isActive     Boolean  @default(true)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  // Relations
+  student            Student?
+  admin              Admin?
+  sentMessages       HelpdeskMessage[]
+  adminSuperadminMessages AdminSuperadminMessage[]
+  createdNotifications Notification[]   @relation("CreatedNotifications")
+  auditLogs          AuditLog[]
+  resultsCreated     Result[]           @relation("ResultCreatedBy")  
+  PasswordResetToken PasswordResetToken[]
+  adminNotifications AdminNotification[]
+
+  @@index([email])
+  @@index([phone])
+}
+
+
+// Student profile
+model Student {
+  id                String       @id @default(cuid())
+  studentCode       String       @unique // Format: FCIT/25/M023
+  userId            String       @unique
+  user              User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  
+  // Personal info
+  name              String
+  dateOfBirth       DateTime?
+  address           String?
+  
+  // Academic info
+  facultyId         String
+  faculty           Faculty      @relation(fields: [facultyId], references: [id])
+  degreeType        DegreeType   @default(BACHELOR)
+  departmentId      String?
+  department        Department?  @relation(fields: [departmentId], references: [id])
+  year              Int          // Two-digit year (e.g., 25 for 2025)
+  shift             Shift
+  entryYear         Int          // Full year (e.g., 2025)
+  currentSemester   Int          @default(1)
+  payments  Payment[]
+  
+  // Flags
+  mustChangePassword Boolean     @default(true)
+  firstLogin        Boolean      @default(true)
+  isActive          Boolean      @default(true)
+  isScholarship     Boolean      @default(false)
+  paymentPinHash    String?
+  paymentPinUpdatedAt DateTime?
+  
+  createdAt         DateTime     @default(now())
+  updatedAt         DateTime     @updatedAt
+
+  // Relations
+  results           Result[]
+  notifications     Notification[]
+  courseRegistrations CourseRegistration[]
+  helpdeskConversations HelpdeskConversation[]
+  performanceAnalyses PerformanceAnalysis[]
+  academicRecords   AcademicRecord[]
+  
+  // Payment relations
+  balance           StudentBalance?
+  transactions      StudentTransaction[]
+  paymentPins       PaymentPin[]
+  
+
+  @@index([studentCode])
+  @@index([facultyId, year, shift])
+  @@index([facultyId, departmentId])
+}
+
+// Admin profile
+model Admin {
+  id          String       @id @default(cuid())
+  userId      String       @unique
+  user        User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  
+  name        String
+  section     String?
+  status      String       @default("active")
+  facultyId   String?
+  faculty     Faculty?     @relation(fields: [facultyId], references: [id])
+  departmentId String?
+  department  Department?  @relation(fields: [departmentId], references: [id])
+  
+  createdById String?
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+
+  // Relations
+  uploadedResults Result[]
+  helpdeskConversations HelpdeskConversation[]
+  AdminNotification AdminNotification[]
+  
+  // Admin-Superadmin chat relations
+  adminSuperadminConversationsAsAdmin AdminSuperadminConversation[] @relation("AdminAsAdmin")
+  adminSuperadminConversationsAsSuperadmin AdminSuperadminConversation[] @relation("AdminAsSuperadmin")
+}
+
+// Faculty
+model Faculty {
+  id          String       @id @default(cuid())
+  name        String       @unique
+  displayName String
+  degreeType  DegreeType   @default(BACHELOR)
+  
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+
+  // Relations
+  departments Department[]
+  students    Student[]
+  courses     Course[]
+  admins      Admin[]
+  semesterFees SemesterFee[]
+  timetableEntries TimetableEntry[]
+  @@index([degreeType])
+}
+
+// Department
+model Department {
+  id          String   @id @default(cuid())
+  name        String
+  facultyId   String
+  faculty     Faculty  @relation(fields: [facultyId], references: [id], onDelete: Cascade)
+  degreeType  DegreeType @default(BACHELOR)
+  
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  // Relations
+  students    Student[]
+  courses     Course[]
+  admins      Admin[]
+
+  @@unique([name, facultyId])
+  @@index([facultyId])
+  @@index([degreeType])
+}
+
+// Course
+model Course {
+  id              String       @id @default(cuid())
+  courseCode      String       @unique
+  name            String
+  credits         Int
+  semesterOffered Int
+  
+  facultyId       String
+  faculty         Faculty      @relation(fields: [facultyId], references: [id])
+  departmentId    String?
+  department      Department?  @relation(fields: [departmentId], references: [id])
+  
+  // Optional lecturer info
+  lecturerName    String?
+  lecturerEmail   String?
+  lecturerPhone   String?
+  
+  isActive        Boolean      @default(true)
+  createdAt       DateTime     @default(now())
+  updatedAt       DateTime     @updatedAt
+
+  // Relations
+  results         Result[]
+  registrations   CourseRegistration[]
+  timetableEntries TimetableEntry[]
+
+  @@index([courseCode])
+  @@index([facultyId])
+  @@index([departmentId]) 
+}
+
+// Timetable Entry
+model TimetableEntry {
+  id          String      @id @default(cuid())
+  degreeType  DegreeType
+  semester    Int
+
+  facultyId   String
+  faculty     Faculty     @relation(fields: [facultyId], references: [id], onDelete: Cascade)
+
+  courseId    String
+  course      Course      @relation(fields: [courseId], references: [id], onDelete: Cascade)
+
+  days        String[]
+  session     Int
+  shift       Shift?
+  lectureHall String
+  startTime   String      // HH:mm
+  endTime     String      // HH:mm
+  notes       String?
+
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime    @updatedAt
+
+  @@index([facultyId, degreeType, semester])
+  @@index([lectureHall])
+}
+
+// Result/Mark
+model Result {
+  id              String   @id @default(cuid())
+  studentCode     String
+  student         Student  @relation(fields: [studentCode], references: [studentCode], onDelete: Cascade)
+  
+  courseCode      String
+  course          Course   @relation(fields: [courseCode], references: [courseCode])
+  
+  semester        Int
+  academicYear    Int
+  examScore       Float?
+  courseworkScore Float?
+  totalScore      Float?
+  finalGrade      String
+  
+  createdByAdminId String
+  createdByAdmin   User    @relation("ResultCreatedBy", fields: [createdByAdminId], references: [id])
+  
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+  Admin Admin[]
+
+  @@unique([studentCode, courseCode, semester, academicYear])
+  @@index([studentCode])
+  @@index([courseCode])
+  @@index([semester, academicYear])
+}
+
+// Academic Record (semester summary)
+model AcademicRecord {
+  id              String   @id @default(cuid())
+  studentCode     String
+  student         Student  @relation(fields: [studentCode], references: [studentCode], onDelete: Cascade)
+  
+  semester        Int
+  academicYear    Int
+  semesterGPA     Float
+  cumulativeGPA   Float
+  creditsEarned   Int
+  totalCredits    Int
+  feePaid         Boolean  @default(false)
+  
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  @@unique([studentCode, semester, academicYear])
+  @@index([studentCode])
+}
+
+// Notification
+model Notification {
+  id              String           @id @default(cuid())
+  recipientStudentCode String
+  recipient       Student          @relation(fields: [recipientStudentCode], references: [studentCode], onDelete: Cascade)
+  
+  type            NotificationType
+  title           String
+  message         String
+  data            Json?
+  
+  isRead          Boolean          @default(false)
+  
+  createdByAdminId String?
+  createdBy       User?            @relation("CreatedNotifications", fields: [createdByAdminId], references: [id])
+  
+  createdAt       DateTime         @default(now())
+
+  @@index([recipientStudentCode, isRead])
+  @@index([createdAt])
+}
+
+// Admin-Superadmin Conversation (for internal admin communication)
+model AdminSuperadminConversation {
+  id          String            @id @default(cuid())
+  adminId     String
+  admin       Admin             @relation("AdminAsAdmin", fields: [adminId], references: [id], onDelete: Cascade)
+  superadminId String
+  superadmin  Admin             @relation("AdminAsSuperadmin", fields: [superadminId], references: [id], onDelete: Cascade)
+  
+  subject     String?
+  status      HelpdeskStatus    @default(OPEN)
+  priority    Int               @default(1) // 1-5, higher is more urgent
+  isActive    Boolean           @default(true)
+  
+  lastMessageAt   DateTime?
+  lastMessageText String?
+  
+  createdAt   DateTime          @default(now())
+  updatedAt   DateTime          @updatedAt
+
+  // Relations
+  messages    AdminSuperadminMessage[]
+
+  @@index([adminId])
+  @@index([superadminId])
+  @@index([status])
+  @@index([isActive])
+  @@index([lastMessageAt])
+}
+
+// Admin-Superadmin Message (for internal admin communication)
+model AdminSuperadminMessage {
+  id              String                          @id @default(cuid())
+  conversationId  String
+  conversation    AdminSuperadminConversation     @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  
+  senderId        String
+  sender          User                           @relation(fields: [senderId], references: [id])
+  
+  text            String
+  status          MessageStatus                  @default(SENT)
+  deliveredAt     DateTime?
+  seenAt          DateTime?
+  
+  // For real-time messaging
+  isSystem        Boolean                        @default(false)
+  
+  createdAt       DateTime                       @default(now())
+  updatedAt       DateTime                       @updatedAt
+
+  @@index([conversationId])
+  @@index([createdAt])
+  @@index([status])
+}
+
+// Course Registration
+model CourseRegistration {
+  id          String   @id @default(cuid())
+  studentCode String
+  student     Student  @relation(fields: [studentCode], references: [studentCode], onDelete: Cascade)
+  
+  courseCode  String
+  course      Course   @relation(fields: [courseCode], references: [courseCode])
+  
+  semester    Int
+  academicYear Int
+  status      String   @default("REGISTERED") // REGISTERED, DROPPED, COMPLETED
+  
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@unique([studentCode, courseCode, semester, academicYear])
+  @@index([studentCode])
+  @@index([courseCode])
+}
+
+// Helpdesk Conversation (Enhanced for WhatsApp-style chat)
+model HelpdeskConversation {
+  id          String            @id @default(cuid())
+  studentCode String
+  student     Student           @relation(fields: [studentCode], references: [studentCode], onDelete: Cascade)
+  
+  assignedAdminId String?
+  assignedAdmin   Admin?        @relation(fields: [assignedAdminId], references: [id])
+  
+  departmentType  DepartmentType
+  requestType     RequestType
+  subject         String?
+  
+  status          HelpdeskStatus    @default(OPEN)
+  priority        Int               @default(1) // 1-5, higher is more urgent
+  isActive        Boolean           @default(true)
+  
+  lastMessageAt   DateTime?
+  lastMessageText String?
+  
+  createdAt       DateTime          @default(now())
+  updatedAt       DateTime          @updatedAt
+
+  // Relations
+  messages        HelpdeskMessage[]
+
+  @@index([studentCode])
+  @@index([status])
+  @@index([departmentType])
+  @@index([isActive])
+  @@index([lastMessageAt])
+}
+
+// Helpdesk Message (Enhanced for WhatsApp-style chat)
+model HelpdeskMessage {
+  id              String               @id @default(cuid())
+  conversationId  String
+  conversation    HelpdeskConversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  
+  senderId        String
+  sender          User                 @relation(fields: [senderId], references: [id])
+  
+  text            String
+  status          MessageStatus        @default(SENT)
+  deliveredAt     DateTime?
+  seenAt          DateTime?
+  
+  // For real-time messaging
+  isSystem        Boolean              @default(false)
+  
+  createdAt       DateTime             @default(now())
+  updatedAt       DateTime             @updatedAt
+
+  @@index([conversationId])
+  @@index([createdAt])
+  @@index([status])
+}
+
+// Performance Analysis
+model PerformanceAnalysis {
+  id              String           @id @default(cuid())
+  studentCode     String
+  student         Student          @relation(fields: [studentCode], references: [studentCode], onDelete: Cascade)
+  
+  semester        Int
+  academicYear    Int
+  performanceLevel PerformanceLevel
+  
+  analysis        String
+  createdAt       DateTime         @default(now())
+
+  // Relations
+  recommendations AIRecommendation[]
+  alerts          PerformanceAlert[]
+
+  @@index([studentCode])
+  @@index([semester, academicYear])
+}
+
+// AI Recommendation
+model AIRecommendation {
+  id              String             @id @default(cuid())
+  analysisId      String
+  analysis        PerformanceAnalysis @relation(fields: [analysisId], references: [id], onDelete: Cascade)
+  
+  type            RecommendationType
+  recommendation  String
+  priority        Int                @default(1)
+  
+  createdAt       DateTime           @default(now())
+
+  @@index([analysisId])
+}
+
+// Performance Alert
+model PerformanceAlert {
+  id              String              @id @default(cuid())
+  analysisId      String
+  analysis        PerformanceAnalysis @relation(fields: [analysisId], references: [id], onDelete: Cascade)
+  
+  severity        String              // LOW, MEDIUM, HIGH, CRITICAL
+  message         String
+  isResolved      Boolean             @default(false)
+  
+  createdAt       DateTime            @default(now())
+  resolvedAt      DateTime?
+
+  @@index([analysisId])
+  @@index([isResolved])
+}
+
+// Audit Log
+model AuditLog {
+  id              String   @id @default(cuid())
+  userId          String
+  user            User     @relation(fields: [userId], references: [id])
+  
+  action          String   // CREATE_STUDENT, UPDATE_RESULT, DELETE_ADMIN, etc.
+  targetType      String   // STUDENT, ADMIN, RESULT, etc.
+  targetId        String   // studentCode, adminId, resultId, etc.
+  
+  changes         Json?    // Store before/after values
+  ipAddress       String?
+  userAgent       String?
+  
+  createdAt       DateTime @default(now())
+
+  @@index([userId])
+  @@index([targetType, targetId])
+  @@index([createdAt])
+}
+
+// Token used for password reset via SMS OTP
+model PasswordResetToken {
+  id         String   @id @default(cuid())
+  userId     String 
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tokenHash  String
+  expiresAt  DateTime
+  usedAt     DateTime?
+  attempts   Int      @default(0)
+  createdAt  DateTime @default(now())
+
+  @@index([userId])
+  @@index([expiresAt])
+}
+
+// Monotonic student code sequence per faculty/year/shift to prevent reuse after deletions
+model StudentCodeSequence {
+  id         String     @id @default(cuid())
+  year       Int        // two-digit year, e.g. 25 for 2025
+  degreeType DegreeType
+  nextNumber Int        @default(1) // next number to issue within this combination
+  updatedAt  DateTime   @updatedAt
+
+  @@unique([year, degreeType])
+}
+
+// Admin-targeted notifications
+model AdminNotification {
+  id                 String           @id @default(cuid())
+  recipientAdminId   String
+  recipient          Admin            @relation(fields: [recipientAdminId], references: [id], onDelete: Cascade)
+
+  type               NotificationType
+  title              String
+  message            String
+  data               Json?
+
+  isRead             Boolean          @default(false)
+
+  createdByUserId    String?
+  createdBy          User?            @relation(fields: [createdByUserId], references: [id])
+
+  createdAt          DateTime         @default(now())
+
+  @@index([recipientAdminId, isRead])
+  @@index([createdAt])
+}
+
+enum PaymentMethodType {
+  ACCOUNT
+  ZAAD
+  E_DAHAB
+  MERCHANT
+}
+
+enum PaymentStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  FAILED
+}
+
+enum TransactionType {
+  PAYMENT
+  BALANCE_ADJUSTMENT
+  REFUND
+}
+
+// Student Payment Method (configured by admin)
+model StudentPaymentMethod {
+  id          String            @id @default(cuid())
+  type        PaymentMethodType
+  number      String            // Payment number (e.g., 063445566)
+  displayName String            // Display name (e.g., "University Treasury")
+  receiverName String          // Receiver name (default: "The Unity University")
+  description String?           // Optional description
+  isActive    Boolean           @default(true)
+  
+  createdAt   DateTime          @default(now())
+  updatedAt   DateTime          @updatedAt
+  
+  transactions StudentTransaction[]
+  
+  @@index([type])
+  @@index([isActive])
+  @@unique([type, number])
+}
+
+// Student Balance (tracks student account balance)
+model StudentBalance {
+  id          String   @id @default(cuid())
+  studentCode String   @unique
+  student     Student  @relation(fields: [studentCode], references: [studentCode], onDelete: Cascade)
+  
+  balance     Float    @default(950) // Default $950 balance
+  
+  phoneNumber String?  // Student's phone number for payments
+  
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  
+  transactions StudentTransaction[]
+  
+  @@index([studentCode])
+}
+
+// Semester Fee (configured by admin)
+model SemesterFee {
+  id          String       @id @default(cuid())
+  
+  facultyId   String
+  faculty     Faculty      @relation(fields: [facultyId], references: [id])
+  degreeType  DegreeType   @default(BACHELOR)
+  semester    Int
+  amount      Float        // Fee amount in dollars
+  
+  isActive    Boolean      @default(true)
+  
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+  
+  transactions StudentTransaction[]
+  
+  @@unique([facultyId, degreeType, semester])
+  @@index([facultyId, degreeType, semester])
+  @@index([isActive])
+}
+
+// Student Transaction (complete payment history)
+model StudentTransaction {
+  id          String           @id @default(cuid())
+  
+  studentCode String
+  student     Student          @relation(fields: [studentCode], references: [studentCode], onDelete: Cascade)
+  
+  semester    Int
+  academicYear  Int
+  
+  semesterFeeId String?
+  semesterFee   SemesterFee?     @relation(fields: [semesterFeeId], references: [id])
+  
+  paymentMethodId String?
+  paymentMethod StudentPaymentMethod? @relation(fields: [paymentMethodId], references: [id])
+  
+  amount      Float            // Amount paid
+  balance     Float            // Remaining balance after transaction
+  
+  type        TransactionType    @default(PAYMENT)
+  status      PaymentStatus    @default(PENDING)
+  
+  // Payment details
+  methodType  PaymentMethodType?
+  methodNumber String?         // Payment number used
+  methodDisplayName String?    // Payment method display name
+  
+  // Admin approval
+  approvedByAdminId String?
+  approvedAt        DateTime?
+  rejectionReason   String?
+  
+  // Relation to StudentBalance
+  studentBalanceId String?
+  studentBalance   StudentBalance? @relation(fields: [studentBalanceId], references: [id])
+  
+  // Timestamps
+  createdAt   DateTime         @default(now())
+  updatedAt   DateTime         @updatedAt
+  
+  @@index([studentCode])
+  @@index([semester, academicYear])
+  @@index([status])
+  @@index([createdAt])
+  @@index([approvedByAdminId])
+}
+
+// One-time PIN for semester payments (per student & semester)
+model PaymentPin {
+  id          String   @id @default(cuid())
+
+  studentCode String
+  student     Student  @relation(fields: [studentCode], references: [studentCode], onDelete: Cascade)
+
+  semester    Int
+  code        String   // 6-digit PIN
+
+  isUsed      Boolean  @default(false)
+  expiresAt   DateTime
+  usedAt      DateTime?
+  createdAt   DateTime @default(now())
+
+  @@index([studentCode, semester, isUsed])
+}
+
+// Legacy Payment model (keep for backward compatibility, but migrate to new system)
+model Payment {
+  id             String   @id @default(uuid())
+  studentCode   String
+  studentName   String
+  student       Student  @relation(fields: [studentCode], references: [studentCode])
+
+  amount         Float              
+  balance        Float              
+  currency       String   @default("usd")  
+  method         String @default("card") 
+  
+  // Stripe specific
+  stripePaymentIntentId String?  @unique
+  stripeChargeId        String?  @unique
+  status                String @default("pending")
+  providerRef           String?
+  metadata              Json?
+  verifiedByAdminId     String?
+  createdByUserId       String?
+  amountCents           Int?
+  
+  date           DateTime @default(now())
+
+  @@index([studentCode])
+  @@index([status])
+  @@index([date])
+}

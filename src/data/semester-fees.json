@@ -1,0 +1,19 @@
+{
+  "fees": [
+    { "id": "B-GEN-1", "degreeType": "BACHELOR", "faculty": null, "semester": 1, "amountCents": 50000 },
+    { "id": "B-GEN-2", "degreeType": "BACHELOR", "faculty": null, "semester": 2, "amountCents": 50000 },
+    { "id": "B-GEN-3", "degreeType": "BACHELOR", "faculty": null, "semester": 3, "amountCents": 50000 },
+    { "id": "B-GEN-4", "degreeType": "BACHELOR", "faculty": null, "semester": 4, "amountCents": 50000 },
+    { "id": "B-GEN-5", "degreeType": "BACHELOR", "faculty": null, "semester": 5, "amountCents": 50000 },
+    { "id": "B-GEN-6", "degreeType": "BACHELOR", "faculty": null, "semester": 6, "amountCents": 50000 },
+    { "id": "B-GEN-7", "degreeType": "BACHELOR", "faculty": null, "semester": 7, "amountCents": 50000 },
+    { "id": "B-GEN-8", "degreeType": "BACHELOR", "faculty": null, "semester": 8, "amountCents": 50000 },
+    { "id": "B-GEN-9", "degreeType": "BACHELOR", "faculty": null, "semester": 9, "amountCents": 50000 },
+
+    { "id": "M-GEN-1", "degreeType": "MASTER", "faculty": null, "semester": 1, "amountCents": 80000 },
+    { "id": "M-GEN-2", "degreeType": "MASTER", "faculty": null, "semester": 2, "amountCents": 80000 },
+    { "id": "M-GEN-3", "degreeType": "MASTER", "faculty": null, "semester": 3, "amountCents": 80000 },
+    { "id": "M-GEN-4", "degreeType": "MASTER", "faculty": null, "semester": 4, "amountCents": 80000 },
+    { "id": "M-GEN-5", "degreeType": "MASTER", "faculty": null, "semester": 5, "amountCents": 80000 }
+  ]
+}
